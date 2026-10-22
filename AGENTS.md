@@ -16,6 +16,7 @@
 10. **配置里的库内路径必须走 `cleanVaultRelative`**。`.`、`..`、空段、结尾斜杠、绝对路径都要拒绝——`draftDir: "."` 会把整个库变成豁免区，让守卫静默失效。
 11. **每个注册面单独隔离**。`apply()` 里五个接缝逐个 try/catch + `logger.error`，一个失败不能连坐其余；能力是否注册成功要能通过 `/kb status` 看到（`state.capabilities`）。
 12. **标记 TTL 在读取时校验**。只在 `mark()`/`sweep()` 时清过期文件会让 7 天 TTL 形同虚设；`has()` 必须 stat 判过期并删除。
+13. **MCP 写工具隐藏必须按可见性幂等**。判定依据只能是 `ctx.tools.schemas(agent)` 里**当前可见**的写工具名，不许用 per-session 布尔标记：恢复/重开会话会新建 agent，旧 `restrict` 层随旧作用域销毁，session 级标记会误报「已应用」让写工具漏进首个请求（0.1.3 的真实缺陷）。在 `agent/created` 应用一次（早于首次装配），`agent/pre-step` 兜底。
 
 ## 仓库结构
 
@@ -30,6 +31,7 @@
 | `lib/render.js` | `<kb-context>` 渲染、字节预算降级、sha1 摘要 |
 | `lib/check.js` | 跑 `check.py` 并解析 ❌/⚠️/📋 计数 |
 | `lib/markers.js` | per-session 已读契约标记（磁盘 + 内存，7 天 TTL） |
+| `lib/hide.js` | MCP 写工具名匹配（写/编辑/删除/移动/创建；纯逻辑，index 与测试共用） |
 | `test/*.test.mjs` | 纯逻辑与临时目录集成测试；**不触碰真实知识库** |
 | `cordis.patch.yml` | bundle 层：只登记插件行，不带机器相关配置 |
 
@@ -84,7 +86,7 @@ node -e "import('./lib/scan.js').then(async m => { const x = await m.scanVault({
 - `agent/pre-step` 注入必须排在已认领消息之后，否则破坏会话前缀与 KV cache。
 - 恢复会话靠 `session.snapshotEvents()` 找自己以前注入的快照做去重；该 API 上游已标记弃用，DSH 0.3 前必须复查。
 - `tools/result` 是**观察**事件（无 `next`），只用来记标记，不要试图改结果。
-- `agent.ctx.tools.restrict()` 只接受**全局**工具名，名字不存在会抛错；先 `ctx.tools.schemas(agent)` 过滤再 deny，失败按上限重试（`HIDDEN_TOOL_RESTRICT_ATTEMPTS`），别每步刷日志。
+- `agent.ctx.tools.restrict()` 只接受**全局**工具名，名字不存在会抛错；先 `ctx.tools.schemas(agent)` 过滤再 deny，失败按上限重试（`HIDDEN_TOOL_RESTRICT_ATTEMPTS`），别每步刷日志。隐藏按可见性判定并在 `agent/created` 先应用一次（见不变量 13）；别加回「每 session 只应用一次」的布尔闸，恢复会话会因此漏隐藏。
 - shell 解析要**先按引号切词再判子命令**：`stripQuoted` 之后再 `split(/\s+/)` 会让 `-C '<路径>'` 把后面的子命令当成路径值吞掉（`git -C 'D:\kb\vault' clean -fdn` 因此漏判，0.1.2 修复）。`tokenize()` 保留引号内内容、去掉引号。
 - 相对路径按 `state.sessionDirectories(session)` 的三候选解析（头字段 cwd / `workingDirectory` 投影 / 进程目录）；只读头字段会在"切过目录"的会话里漏判（0.1.1 真实缺陷，0.1.2 修复）。
 - 解释器内写盘（`python -c`、`node -e`）无法从命令行识别，必然放行；这是设计边界，不要试图用正则补全，写进文档即可。
