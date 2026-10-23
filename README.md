@@ -98,7 +98,7 @@ Desktop 的 profile 由 Electron 应用托管，应用运行时 `dsh plugin` 会
 | `protocolFile` | `知识库规则/检索协议.md` | 查库协议（索引里的指针） |
 | `checkScript` | `知识库规则/check.py` | 结构校验脚本 |
 | `pythonPath` | `python` | 跑 `check.py` 的解释器 |
-| `mcpServerName` | `basic-memory` | 隐藏写工具时匹配的 MCP server 名 |
+| `mcpServerName` | `basic-memory` | 隐藏写工具时匹配的 MCP server 名；同时决定注入文案是否写「优先 <name> MCP」——该 server 的工具不可见时改为指向检索协议的「工具可用性分叉」 |
 | `maxBytes` | `6144` | 单次索引注入的字节上限（超了逐级降级：去子目录 → 去 git 行 → 截断） |
 | `refreshIntervalMs` | `15000` | 扫描缓存窗口；库内文件读写事件会提前失效 |
 | `checkTimeoutMs` | `60000` | `check.py` 超时 |

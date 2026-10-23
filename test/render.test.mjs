@@ -88,3 +88,22 @@ test("truncateToBytes never exceeds the budget", () => {
 	assert.match(roomy, /已截断/);
 	assert.ok(byteLength(roomy) <= 60);
 });
+
+test("retrieval pointer names the MCP only when its tools are visible", () => {
+	const mounted = buildContext(model(), { mcpName: "basic-memory" });
+	assert.match(mounted, /优先 basic-memory MCP（mcp__basic-memory__\*）/);
+	assert.equal(mounted.includes("工具可用性分叉"), false);
+
+	const absent = buildContext(model());
+	assert.match(absent, /工具可用性分叉/);
+	assert.equal(absent.includes("优先 basic-memory MCP"), false);
+});
+
+test("every renderContext detail level keeps the pointer decision", () => {
+	for (const maxBytes of [6144, 1200, 700]) {
+		const mounted = renderContext(model(), { maxBytes, mcpName: "basic-memory" });
+		assert.match(mounted.text, /mcp__basic-memory__\*/, `budget ${maxBytes}`);
+		const absent = renderContext(model(), { maxBytes });
+		assert.equal(absent.text.includes("mcp__basic-memory__*"), false, `budget ${maxBytes}`);
+	}
+});

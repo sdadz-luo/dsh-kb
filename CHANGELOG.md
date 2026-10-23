@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.4 — 2026-10-23
+
+注入文案改为**随 MCP 可用性渲染**：`<kb-context>` 的「查库」指针不再无条件写「优先 basic-memory MCP」。
+
+### 变更
+
+- **指针按实际可见工具渲染**：`buildContext` / `renderContext` 新增 `mcpName` 选项，`compose()` 用
+  `ctx.tools.schemas(agent)` 判断配置的 server 是否真的挂载——可见则写
+  `优先 <name> MCP（mcp__<name>__*）`，不可见则改指向 `知识库规则/检索协议.md` 的
+  「工具可用性分叉」（字面检索 `Grep` / `Glob` / `Read`）。背景：2026-10-23 起 DSH 侧为精简
+  工具 schema 卸掉 basic-memory MCP，旧文案会把 agent 指向不存在的工具。
+
+### 验证
+
+- 新增 2 条渲染单测：有/无 MCP 两种指针文案，且 `renderContext` 在各降级层级保持同一判定。
+- 活体待重启后验收：新会话 `<kb-context>` 的「查库」行应指向「工具可用性分叉」。
+
 ## 0.1.3 — 2026-10-22
 
 修复 MCP 写工具隐藏的时序缺陷：隐藏时机从「会话首次 step 边界」改为「agent 创建即应用 + 每步按可见性幂等补应用」。
