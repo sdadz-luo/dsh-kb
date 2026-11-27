@@ -1,7 +1,7 @@
 {
   "name": "dsh-kb",
-  "version": "0.1.4",
-  "description": "DSH knowledge-base plugin: inject a live KB index, guard writes behind the vault contract, hide MCP write tools, and expose /kb commands and kb_status / kb_check tools.",
+  "version": "0.1.5",
+  "description": "DSH knowledge-base plugin: inject a session-start KB index once per agent, guard writes behind the vault contract, hide MCP write tools, and expose /kb commands and kb_status / kb_check tools.",
   "keywords": [
     "dsh",
     "dsh-plugin",

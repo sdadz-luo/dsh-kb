@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildContext, byteLength, digestOf, renderContext, truncateToBytes } from "../lib/render.js";
+import { buildContext, byteLength, renderContext, truncateToBytes } from "../lib/render.js";
 
 function model(overrides = {}) {
 	return {
@@ -40,7 +40,7 @@ test("every rendered variant respects the byte budget", () => {
 });
 
 test("small budgets shed detail before truncating", () => {
-	const lean = renderContext(model(), { maxBytes: 800 });
+	const lean = renderContext(model(), { maxBytes: 900 });
 	assert.equal(lean.truncated, false);
 	assert.equal(lean.text.includes("stm32/"), false);
 
@@ -49,14 +49,12 @@ test("small budgets shed detail before truncating", () => {
 	assert.match(tiny.text, /已截断/);
 });
 
-test("digest is stable for identical content and changes with content", () => {
+test("one scan renders the same block every time", () => {
 	const first = renderContext(model(), { maxBytes: 6144 });
 	const second = renderContext(model(), { maxBytes: 6144 });
-	assert.equal(first.digest, second.digest);
-
-	const changed = renderContext(model({ drafts: { count: 4, names: ["a"] } }), { maxBytes: 6144 });
-	assert.notEqual(first.digest, changed.digest);
-	assert.equal(digestOf(first.text), first.digest);
+	assert.equal(first.text, second.text);
+	assert.equal(first.bytes, second.bytes);
+	assert.equal(first.truncated, second.truncated);
 });
 
 test("scan errors surface inside the block", () => {
@@ -89,21 +87,23 @@ test("truncateToBytes never exceeds the budget", () => {
 	assert.ok(byteLength(roomy) <= 60);
 });
 
-test("retrieval pointer names the MCP only when its tools are visible", () => {
-	const mounted = buildContext(model(), { mcpName: "basic-memory" });
-	assert.match(mounted, /优先 basic-memory MCP（mcp__basic-memory__\*）/);
-	assert.equal(mounted.includes("工具可用性分叉"), false);
-
-	const absent = buildContext(model());
-	assert.match(absent, /工具可用性分叉/);
-	assert.equal(absent.includes("优先 basic-memory MCP"), false);
+test("the usage section sends retrieval through the protocol and kb CLI", () => {
+	const text = buildContext(model());
+	assert.match(text, /第一入口 `kb search`/);
+	assert.match(text, /没有 kb CLI 时退回 Grep \/ Glob \/ Read/);
+	assert.equal(text.includes("basic-memory"), false);
+	assert.equal(text.includes("mcp__"), false);
 });
 
-test("every renderContext detail level keeps the pointer decision", () => {
+test("the block declares itself a session-start snapshot", () => {
+	const text = buildContext(model());
+	assert.match(text, /每次会话开始注入一次/);
+	assert.match(text, /要当前状态用 kb_status/);
+});
+
+test("every renderContext detail level keeps the usage section", () => {
 	for (const maxBytes of [6144, 1200, 700]) {
-		const mounted = renderContext(model(), { maxBytes, mcpName: "basic-memory" });
-		assert.match(mounted.text, /mcp__basic-memory__\*/, `budget ${maxBytes}`);
-		const absent = renderContext(model(), { maxBytes });
-		assert.equal(absent.text.includes("mcp__basic-memory__*"), false, `budget ${maxBytes}`);
+		const rendered = renderContext(model(), { maxBytes });
+		assert.match(rendered.text, /第一入口 `kb search`/, `budget ${maxBytes}`);
 	}
 });

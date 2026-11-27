@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.5 — 2026-11-04
+
+索引注入从「每步扫描、内容变化才重发」改为**每个 agent 实例首次装配时注入一次**；会话内不再刷新，也就不再需要扫描缓存、去重与恢复回填。
+
+### 变更
+
+- **一次性注入**：`agent/pre-step` 只在该 agent 实例第一次装配时注入 `<kb-context>`，之后不再检查、不再重发。新会话、恢复会话、清空、压缩都会新建实例，各自拿到一份新的开局快照；旧块留在历史里（append-only），前缀始终稳定。
+- **索引定位改为「开局快照」**：块头写明「每次会话开始注入一次；之后不再刷新」，用法段加一条「要当前状态用 `kb_status`、要内容用 `kb search`」，避免模型把旧计数当现值。
+- **删除会话内刷新链路**：`fs/observed` 监听、15s 扫描缓存（`refreshIntervalMs`）、内容 sha1 去重、`/kb refresh` 子命令、`session.snapshotEvents()` 恢复回填全部移除。扫描只在注入、`/kb status`、`kb_status` 时按需进行。
+- **恢复去重不再依赖弃用 API**：0.1.4 及以前靠 `session.snapshotEvents()` 判断「恢复的会话已发过索引」，该 API 已被上游标记弃用；现在按 agent 实例记账，该依赖整个删掉（恢复/压缩会各补一次注入，与 Claude Code SessionStart 钩子语义一致）。
+- **注入位置抽成纯函数**：`lib/inject.js` 的 `insertAfterClaimed()`，配单测锁定「永远排在已认领消息之后」这一前缀安全不变量。
+- **改写 pre-step 决策时 spread 原 decision**：`return { ...decision, messages }`，保住 `startsRequestSeries` 等字段（此前会被丢掉）。
+- **注入文案与检索协议对齐**：查库指针不再写死「未挂 basic-memory MCP、字面检索走 Grep / Glob / Read」（该 MCP 已于 2026-11 卸载，且检索协议 2026-11-01 已改为 `kb search` 第一入口）；改为「按 `知识库规则/检索协议.md`，第一入口 `kb search`，无 kb CLI 时退回字面检索」。
+- **删除 MCP 可见性探测**：渲染不再依赖 `mcpServerName`（`hideMcpWriteTools` 仍用它隐藏写工具）。`renderContext` 返回值去掉 `digest`。
+
+### 验证
+
+- 单测 72/72 通过（新增 `test/inject.test.mjs` 4 例；渲染测试改为校验一次性快照文案与确定性渲染）。
+- 对真实库冒烟：扫描数字与库一致（5 设备 / 7 域 30 篇 / 经验 17 / 模块 8 / 待整理 0 / 提交 a16a265）。
+- 活体验收待重装后执行（清单见 README「验收记录」）：新会话只出现 1 条 `<kb-context>`、第二步起不再出现；恢复会话各注入 1 次；`/kb refresh` 已不存在；守卫与 `/kb status`、`kb_check` 不受影响。
+
 ## 0.1.4 — 2026-10-23
 
 注入文案改为**随 MCP 可用性渲染**：`<kb-context>` 的「查库」指针不再无条件写「优先 basic-memory MCP」。
